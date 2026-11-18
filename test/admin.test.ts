@@ -25,8 +25,14 @@ beforeAll(async () => {
 
 const own = { id: 10, owner: 'alice', name: 'lib' };
 type App = ReturnType<typeof setup>['app'];
+// a browser's user agent: without one a caller counts as a program (bots.ts)
+const BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 const hit = (app: App, body: unknown) =>
-  app.request('/api/hit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  app.request('/api/hit', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'user-agent': BROWSER },
+    body: JSON.stringify(body),
+  });
 const counts = (t: ReturnType<typeof setup>) =>
   Object.fromEntries(
     (t.db.prepare('SELECT kind, source, count FROM visits ORDER BY kind, source').all() as Array<{ kind: string; source: string; count: number }>).map((r) => [

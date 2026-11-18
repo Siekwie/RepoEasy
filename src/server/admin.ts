@@ -1,4 +1,4 @@
-import type { AdminStats, AdminUser } from '../shared/api.ts';
+import type { AdminStats, AdminUser, BotCategory } from '../shared/api.ts';
 import { effectivePlan, isAdmin } from './config.ts';
 import { addDays, dayOf, nowIso, type DB, type UserRow } from './db.ts';
 import type { VisitKind } from './visits.ts';
@@ -9,7 +9,7 @@ const USER_ROWS = 200;
 type Funnel = Record<VisitKind, number>;
 const emptyFunnel = (): Funnel => ({ landing: 0, signin: 0, demo: 0, signup: 0 });
 
-/** Everything on the admin page: accounts, usage and the visit funnel of the last 30 days. */
+/** Everything on the admin page: accounts, usage, the visit funnel and bot requests of the last 30 days. */
 export function adminStats(db: DB): AdminStats {
   const now = Date.now();
   const within = (iso: string | null, days: number) => iso !== null && now - Date.parse(iso) < days * 86_400_000;
@@ -57,6 +57,28 @@ export function adminStats(db: DB): AdminStats {
     totals[v.kind] += v.count;
   }
 
+  // page requests by programs, same period; people are in the funnel's landing views instead
+  const botRows = db.prepare('SELECT day, category, name, count FROM bot_hits WHERE day >= ?').all(since) as Array<{
+    day: string;
+    category: BotCategory;
+    name: string;
+    count: number;
+  }>;
+  const botByDay = new Map<string, number>();
+  for (let i = 0; i < DAYS; i++) botByDay.set(addDays(since, i), 0);
+  const botByCategory = new Map<BotCategory, number>();
+  const botByName = new Map<string, { category: BotCategory; name: string; hits: number }>();
+  let botTotal = 0;
+  for (const b of botRows) {
+    botTotal += b.count;
+    botByDay.set(b.day, (botByDay.get(b.day) ?? 0) + b.count);
+    botByCategory.set(b.category, (botByCategory.get(b.category) ?? 0) + b.count);
+    const key = `${b.category}\n${b.name}`;
+    const entry = botByName.get(key) ?? { category: b.category, name: b.name, hits: 0 };
+    entry.hits += b.count;
+    botByName.set(key, entry);
+  }
+
   const { shared } = db.prepare('SELECT COUNT(*) shared FROM repos WHERE share_enabled = 1 AND private = 0 AND github_id > 0').get() as {
     shared: number;
   };
@@ -84,6 +106,16 @@ export function adminStats(db: DB): AdminStats {
         .map(([source, f]) => ({ source, ...f }))
         .sort((a, b) => b.landing - a.landing || b.signup - a.signup || a.source.localeCompare(b.source))
         .slice(0, 50),
+    },
+    bots: {
+      total: botTotal,
+      daily: [...botByDay].map(([day, hits]) => ({ day, hits })),
+      byCategory: [...botByCategory]
+        .map(([category, hits]) => ({ category, hits }))
+        .sort((a, b) => b.hits - a.hits || a.category.localeCompare(b.category)),
+      byName: [...botByName.values()]
+        .sort((a, b) => b.hits - a.hits || a.name.localeCompare(b.name))
+        .slice(0, 20),
     },
     users: users.slice(0, USER_ROWS),
   };

@@ -370,6 +370,25 @@ export interface VisitFunnel {
   signup: number;
 }
 
+/**
+ * What a caller is, as the classifier (the ipclass service) names it. `human` is a person in a
+ * browser; every other kind is a program. The labels are shown on the admin page.
+ */
+export const BOT_CATEGORY_LABELS = {
+  human: 'People',
+  search: 'Search engines',
+  ai: 'AI crawlers',
+  preview: 'Link previews',
+  monitor: 'Monitors',
+  seo: 'SEO crawlers',
+  scanner: 'Scanners',
+  script: 'Scripts and tools',
+  crawler: 'Other crawlers',
+  fake: 'Fake crawlers',
+  datacenter: 'Data-center addresses',
+} as const;
+export type BotCategory = keyof typeof BOT_CATEGORY_LABELS;
+
 export interface AdminUser {
   id: number;
   login: string;
@@ -410,6 +429,19 @@ export interface AdminStats {
     /** '' is a direct visit. */
     sources: Array<VisitFunnel & { source: string }>;
   };
+  /**
+   * Page requests by programs over the same period as the funnel. People are not in here: they
+   * are counted by the funnel's landing views.
+   */
+  bots: {
+    total: number;
+    /** One entry per UTC day, oldest first, zero-filled. */
+    daily: Array<{ day: Day; hits: number }>;
+    /** Only kinds that were seen, most requests first. */
+    byCategory: Array<{ category: BotCategory; hits: number }>;
+    /** Top 20 names, most requests first. Names beyond the daily cap are grouped as "(other)". */
+    byName: Array<{ category: BotCategory; name: string; hits: number }>;
+  };
   /** Newest first, at most 200. */
   users: AdminUser[];
 }
@@ -434,7 +466,7 @@ Endpoint list (all JSON unless noted; auth = session cookie, or `Authorization: 
 for the GET endpoints: API tokens are read-only):
 
   GET    /api/info                         → AppInfo                 (no auth)
-  POST   /api/hit           { ref?, referrer? } → { source }         (no auth; counts one landing-page view)
+  POST   /api/hit           { ref?, referrer? } → { source }         (no auth; counts one landing-page view, not one by a program)
   GET    /api/me                           → Me                      (401 when signed out)
   PATCH  /api/me/settings   Partial<UserSettings> → Me
   DELETE /api/me                           → { ok: true }            (deletes account + data)

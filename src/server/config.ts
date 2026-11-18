@@ -79,6 +79,14 @@ export const config = {
     webUrl: (str('GITHUB_WEB_URL') ?? 'https://github.com').replace(/\/+$/, ''),
   },
 
+  /**
+   * The bot classifier, the ipclass service on the same Docker network (see bots.ts). Unset: only
+   * the user agent decides whether a caller is a program.
+   */
+  ipclass: {
+    url: str('IPCLASS_URL')?.replace(/\/+$/, '') ?? null,
+  },
+
   codeberg: {
     apiUrl: (str('CODEBERG_API_URL') ?? 'https://codeberg.org/api/v1').replace(/\/+$/, ''),
     /** Optional. Public repositories are read without one; a token identifies this instance to Codeberg. */

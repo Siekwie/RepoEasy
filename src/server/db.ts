@@ -230,6 +230,17 @@ const migrations: string[] = [
   -- Codeberg repository is stored under its Codeberg id plus an offset (see codeberg.ts).
   ALTER TABLE repos ADD COLUMN host TEXT NOT NULL DEFAULT 'github';
   `,
+  `
+  -- Page requests by programs (crawlers, monitors, scripts), per UTC day, kind and name. People are
+  -- not counted here: their landing views are in visits. Names beyond a daily cap are "(other)".
+  CREATE TABLE bot_hits (
+    day TEXT NOT NULL,
+    category TEXT NOT NULL,
+    name TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, category, name)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 export function openDb(path: string): DB {

@@ -103,12 +103,18 @@ export function Privacy() {
           <h2>When you only visit</h2>
           <ul>
             <li>
-              Your browser sends its IP address with every request. The server uses it to answer the request and to limit abuse, and does not write it to an access log. If a
-              request fails, the entry in the server's error log can contain the address; that log is overwritten continuously.
+              Your browser sends its IP address with every request. The server uses it to answer the request, to limit abuse and to tell people from programs (see below), and does
+              not write it to an access log. If a request fails, the entry in the server's error log can contain the address; that log is overwritten continuously.
             </li>
             <li>
-              The server keeps a counter per day of how often the start page was opened and from where: either the <code>?ref=</code> tag of the link you followed or the name
-              of the site that linked here. The counter holds numbers only. It cannot be traced back to you.
+              The server keeps a counter per day of how often the start page was opened by people and from where: either the <code>?ref=</code> tag of the link you followed or
+              the name of the site that linked here. The counter holds numbers only. It cannot be traced back to you.
+            </li>
+            <li>
+              Requests by programs, such as search engine crawlers, AI crawlers, uptime monitors and scripts, are counted apart from visits by people: per day and by kind (for
+              example "monitor" or "AI crawler"), and for the most common names. To tell them apart, the address and browser name of a request are checked by a service on the same
+              server against a public list of the networks of hosting companies. Only for a caller that already looks like a program is the reverse name of its address looked up
+              in the DNS. The address itself is not stored.
             </li>
             <li>No cookie is set. If you switch between the light and dark theme, your browser remembers that choice in its local storage; it is never sent anywhere.</li>
             <li>The pages load no fonts, scripts or images from other companies.</li>

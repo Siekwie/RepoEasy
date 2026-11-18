@@ -30,6 +30,8 @@ export default defineConfig(({ mode }) => {
         APP_SECRET: 'test-secret',
         SYNC_DISABLED: '1',
         BASE_URL: 'http://localhost:8787',
+        // no bot classifier in tests: the user agent decides (see test/bots.test.ts)
+        IPCLASS_URL: '',
         GITHUB_CLIENT_ID: 'test-client',
         GITHUB_CLIENT_SECRET: 'test-client-secret',
       },

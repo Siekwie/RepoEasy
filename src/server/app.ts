@@ -13,6 +13,7 @@ import type {
 } from '../shared/api.ts';
 import { parseRepoName } from '../shared/repo-input.ts';
 import { BADGE_METRICS, badgeSvg, repoBadge } from './badges.ts';
+import { type Classifier, classifyOrFallback, createClassifier } from './bots.ts';
 import { applyStripeEvent, cancelSubscription, checkoutUrl, portalUrl, verifyStripeSignature } from './billing.ts';
 import { config, effectivePlan, planLimits, VERSION } from './config.ts';
 import { randomToken, safeEqual, sha256 } from './crypto.ts';
@@ -45,6 +46,8 @@ export interface AppDeps {
   fetchFn?: typeof fetch;
   /** Single-user mode: the account that /auth/local signs in as, once it exists. */
   localUserId?: () => number | null;
+  /** Tells people from programs (bots.ts). Default: the IPCLASS_URL service, or the user agent alone. */
+  classify?: Classifier;
 }
 
 const OAUTH_STATE_COOKIE = 're_oauth_state';
@@ -52,6 +55,7 @@ const OAUTH_STATE_COOKIE = 're_oauth_state';
 export function createApp(db: DB, deps: AppDeps = {}) {
   const app = new Hono<Env>();
   const githubFor = deps.githubFor ?? (async (user: UserRow) => new GitHub(await accessToken(db, user, deps.fetchFn)));
+  const classify = deps.classify ?? createClassifier({ url: config.ipclass.url, fetchFn: deps.fetchFn });
   const getUser = (id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow;
   /** Single-user sign-in is offered only where a stranger cannot reach it, or behind a password. */
   const localSignIn = Boolean(config.localToken) && (!config.exposed || Boolean(config.appPassword));
@@ -149,11 +153,15 @@ export function createApp(db: DB, deps: AppDeps = {}) {
     }),
   );
 
-  // One landing-page view. The address is only used to cap what one caller can add and is not stored.
+  // One landing-page view by a person. A program that calls this is not a visit: its page requests
+  // are counted on the page route instead (web.ts). The address is only used to tell people from
+  // programs and to cap what one caller can add; it is not stored.
   app.post('/api/hit', async (c) => {
     const { ref, referrer } = await body<{ ref: string; referrer: string }>(c);
     const source = visitSource(ref, referrer);
-    if (hitAllowed(clientAddress(c))) recordVisit(db, 'landing', source);
+    const address = clientAddress(c);
+    const verdict = await classifyOrFallback(classify, address, c.req.header('user-agent') ?? '');
+    if (!verdict.bot && hitAllowed(address)) recordVisit(db, 'landing', source);
     return c.json({ source });
   });
 

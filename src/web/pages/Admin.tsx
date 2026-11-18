@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { AdminStats, AdminUser, VisitFunnel } from '../../shared/api.ts';
+import { BOT_CATEGORY_LABELS, type AdminStats, type AdminUser, type VisitFunnel } from '../../shared/api.ts';
 import { get } from '../lib/api.ts';
 import type { ChartSeries } from '../lib/chart-math.ts';
 import { fmtDateTime, relative } from '../lib/format.ts';
@@ -10,11 +10,22 @@ import { Avatar, Card, Fetched, Num, PageHead, Tile } from '../components/ui.tsx
 
 const PLAN_LABEL: Record<AdminUser['plan'], string> = { admin: 'Admin', pro: 'Pro', free: 'Free', selfhost: 'Full access' };
 
+/** A share in percent, e.g. "4.2"; whole numbers from 10 up. */
+function percent(part: number, whole: number): string {
+  const p = (part / whole) * 100;
+  return `${p >= 10 || p === 0 ? Math.round(p) : p.toFixed(1)}`;
+}
+
 /** Share of landing-page views that reached a later step, e.g. "4.2%". */
 function rate(part: number, whole: number): string {
   if (!whole) return 'no visits yet';
-  const p = (part / whole) * 100;
-  return `${p >= 10 || p === 0 ? Math.round(p) : p.toFixed(1)}% of visits`;
+  return `${percent(part, whole)}% of visits`;
+}
+
+/** Share of page requests that came from programs, e.g. "35% of page requests". */
+function botShareText(bots: number, people: number): string {
+  const requests = bots + people;
+  return requests ? `${percent(bots, requests)}% of page requests` : 'no page requests yet';
 }
 
 function FunnelCells({ f }: { f: VisitFunnel }) {
@@ -42,14 +53,16 @@ export function Admin() {
   // answered by the admin interface's own listener (src/server/admin-web.ts), not by the public site
   const stats = useFetch(() => get<AdminStats>('/api/admin/stats'), []);
   const daily = stats.data?.funnel.daily;
+  const botDaily = stats.data?.bots.daily;
   const series = useMemo<ChartSeries[]>(() => {
     const of = (key: keyof VisitFunnel) => (daily ?? []).map((d) => ({ day: d.day, v: d[key] }));
     return [
       { key: 'landing', label: 'Start page views', color: 'var(--s1)', type: 'area', data: of('landing') },
       { key: 'signin', label: 'Sign-ins started', color: 'var(--s2)', type: 'line', data: of('signin') },
       { key: 'signup', label: 'New accounts', color: 'var(--s3)', type: 'line', data: of('signup') },
+      { key: 'bots', label: 'Bot page requests', color: 'var(--s4)', type: 'line', data: (botDaily ?? []).map((b) => ({ day: b.day, v: b.hits })) },
     ];
-  }, [daily]);
+  }, [daily, botDaily]);
 
   return (
     <>
@@ -90,6 +103,19 @@ export function Admin() {
               </div>
             </section>
 
+            <section className="kpi-group" aria-labelledby="ad-people">
+              <div className="kpi-head">
+                <h2 id="ad-people">People and bots, last {d.funnel.days} days</h2>
+                <p className="muted">
+                  People are counted when the start page runs in a browser; bots are counted when they request a page. A visitor behind a VPN in a data center counts as a bot.
+                </p>
+              </div>
+              <div className="kpis">
+                <Tile label="People" value={d.funnel.totals.landing} sub="start page views in a browser" />
+                <Tile label="Bots and crawlers" value={d.bots.total} sub={botShareText(d.bots.total, d.funnel.totals.landing)} />
+              </div>
+            </section>
+
             <section className="kpi-group" aria-labelledby="ad-funnel">
               <div className="kpi-head">
                 <h2 id="ad-funnel">Visits, last {d.funnel.days} days</h2>
@@ -104,7 +130,7 @@ export function Admin() {
             </section>
 
             <Card title="Visits per day" sub="UTC days">
-              <Chart series={series} ariaLabel={`Start page views, sign-ins started and new accounts per day, last ${d.funnel.days} days`} table empty="No visits counted yet." />
+              <Chart series={series} ariaLabel={`Start page views, sign-ins started, new accounts and bot page requests per day, last ${d.funnel.days} days`} table empty="No visits counted yet." />
             </Card>
 
             <Card title="Where visitors come from" sub={`Last ${d.funnel.days} days. Add ?ref=name to a link you post to see it here by that name.`}>
@@ -143,7 +169,62 @@ export function Admin() {
               )}
             </Card>
 
-            <Card title="Accounts" sub={d.accounts.total > d.users.length ? `Newest ${d.users.length} of ${d.accounts.total}` : 'Newest first'}>
+            <Card title="Bots and crawlers" sub={`Last ${d.funnel.days} days. Page requests by programs, by kind and name.`}>
+              {d.bots.total === 0 ? (
+                <p className="muted pad">No bot requests counted yet.</p>
+              ) : (
+                <>
+                  <div className="table-wrap">
+                    <table className="table table-compact">
+                      <thead>
+                        <tr>
+                          <th scope="col">Kind</th>
+                          <th scope="col" className="r">
+                            Requests
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {d.bots.byCategory.map((b) => (
+                          <tr key={b.category}>
+                            <th scope="row">{BOT_CATEGORY_LABELS[b.category]}</th>
+                            <td className="r">
+                              <Num v={b.hits} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="table-wrap">
+                    <table className="table table-compact">
+                      <thead>
+                        <tr>
+                          <th scope="col">Name</th>
+                          <th scope="col">Kind</th>
+                          <th scope="col" className="r">
+                            Requests
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {d.bots.byName.map((b) => (
+                          <tr key={`${b.category}:${b.name}`}>
+                            <th scope="row">{b.name}</th>
+                            <td>{BOT_CATEGORY_LABELS[b.category]}</td>
+                            <td className="r">
+                              <Num v={b.hits} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </Card>
+
+            <Card title="Accounts" sub={d.accounts.total > d.users.length ?`Newest ${d.users.length} of ${d.accounts.total}` : 'Newest first'}>
               {d.users.length === 0 ? (
                 <p className="muted pad">Nobody has signed up yet.</p>
               ) : (

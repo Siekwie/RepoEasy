@@ -8,7 +8,7 @@ import { adminStats } from './admin.ts';
 import { config, VERSION } from './config.ts';
 import { openDbReadOnly, type DB } from './db.ts';
 
-// The owner's admin interface: accounts, usage and the visit funnel. It is its own listener,
+// The owner's admin interface: accounts, usage, the visit funnel and bot requests. It is its own listener,
 // started on its own (`node dist/admin.mjs`, the repoeasy-admin container) and never put behind
 // the proxy. The public site has no admin page and no admin endpoint.
 //

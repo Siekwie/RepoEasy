@@ -214,6 +214,14 @@ day and source, where the source is the `?ref=` tag of the link (`https://stats.
 or, without one, the hostname of the referring site. No cookie, no visitor id and no address is
 stored, so the numbers count events, not people.
 
+Programs are told apart from people. A start page view counts only when the caller is a browser of a
+person; a page request by a program (a search engine or AI crawler, a link preview, an uptime monitor,
+a script, a data-center address) is counted on the server per day and by kind and name instead, and
+shows on the admin page under "Bots and crawlers". The check uses the address and user agent of the
+request, asked from the classification service at `IPCLASS_URL` (the `ipclass` container in
+[deploy/compose.yml](deploy/compose.yml)); the service has 1.5 seconds to answer, and when it is unset,
+slow or wrong, a check of the user agent decides. Addresses are not stored.
+
 ### Imprint, privacy and terms
 
 Set `OPERATOR_NAME` and `OPERATOR_ADDRESS` (lines separated by `;`) and the instance gets
