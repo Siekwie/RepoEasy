@@ -160,7 +160,7 @@ describe('page requests', () => {
     expect(botRows(db)).toEqual([{ day: dayOf(), category: 'monitor', name: 'UptimeRobot', count: 1 }]);
 
     // a single-page route of the app is a page too
-    await app.request('/repos/alice/lib', { headers: { 'user-agent': BOT_AGENT } });
+    await app.request('/repos/7', { headers: { 'user-agent': BOT_AGENT } });
     await settled(db, 2);
 
     // assets, the API and unknown API paths are not pages
