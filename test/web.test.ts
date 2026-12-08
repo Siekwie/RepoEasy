@@ -140,4 +140,10 @@ describe('unknown addresses', () => {
     }
     expect((await app.request('/assets/app.js')).status).toBe(200);
   });
+
+  it('sends /index.html to the start page, not the template as it is on disk', async () => {
+    const res = await webApp().request('/index.html');
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('/');
+  });
 });

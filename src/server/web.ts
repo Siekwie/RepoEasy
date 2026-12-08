@@ -109,6 +109,8 @@ export function mountWebApp(app: Hono<Env>, options: { webDir: string; db: DB; c
   });
   // "/" is answered here, not by the static handler, which would send index.html as it is on disk
   app.get('/', (c) => c.html(page(c.req.path)));
+  // the same page under its file name: one address for it, and never the template with its placeholders unfilled
+  app.get('/index.html', (c) => c.redirect('/', 301));
   // what crawlers ask for first: robots.txt keeps them out of the API and sign-in, sitemap.xml names the
   // pages anyone can reach without signing in
   app.get('/robots.txt', (c) =>
