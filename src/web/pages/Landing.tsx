@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { area, curveMonotoneX, line as lineShape } from 'd3-shape';
 import type { AppInfo, PlanLimits } from '../../shared/api.ts';
+import { LANDING } from '../../shared/landing.ts';
 import { useApp } from '../context.tsx';
 import { api } from '../lib/api.ts';
 import { useTitle } from '../lib/hooks.ts';
@@ -190,33 +191,6 @@ function SignIn({ info, source }: { info: AppInfo; source: string }) {
   );
 }
 
-const FEATURES: Array<{ title: string; body: string }> = [
-  {
-    title: 'Traffic past 14 days',
-    body: 'GitHub only keeps views and clones for two weeks. RepoEasy saves them every day, so you can look back months or years and see what a launch or a blog post really did.',
-  },
-  {
-    title: 'Follow any public repository',
-    body: "Track stars, forks, issues and releases for projects you don't own, on GitHub or Codeberg: a dependency, a competitor, or an idea you want to watch grow.",
-  },
-  {
-    title: 'One view across all your repositories',
-    body: 'Lifetime totals, top repositories, referrers, languages and a commit calendar, all in a single overview.',
-  },
-  {
-    title: 'Stars and releases, with history',
-    body: 'Daily snapshots, star history backfilled from before you signed up, and release download counts over time.',
-  },
-  {
-    title: 'Private repositories included',
-    body: "Repositories you can push to are supported, private or public. Public share pages and badges are always opt-in, one repository at a time.",
-  },
-  {
-    title: 'Self-host it or use the hosted version',
-    body: 'Run it on your own machine with everything unlocked, or let us run it for you.',
-  },
-];
-
 function limitLine(n: number | null, noun: string): string {
   return n == null ? `Unlimited ${noun}` : `${n} ${noun}`;
 }
@@ -299,21 +273,18 @@ export function Landing() {
         <section className="hero">
           <div className="hero-copy">
             <h1>
-              GitHub forgets your traffic after 14 days. <span className="hero-h1-second">RepoEasy keeps it.</span>
+              {LANDING.headline} <span className="hero-h1-second">{LANDING.headlineSecond}</span>
             </h1>
-            <p className="hero-lede">
-              Sign in once and RepoEasy archives views, visitors, clones, referrers and stars for your repositories every day. Months later you can still answer "did that
-              launch actually work?"
-            </p>
+            <p className="hero-lede">{LANDING.lede}</p>
             <SignIn info={info} source={source} />
           </div>
           <HeroChart />
         </section>
 
         <section className="land-section" aria-labelledby="features">
-          <h2 id="features">What you get</h2>
+          <h2 id="features">{LANDING.featuresTitle}</h2>
           <dl className="features">
-            {FEATURES.map((f) => (
+            {LANDING.features.map((f) => (
               <div key={f.title}>
                 <dt>{f.title}</dt>
                 <dd>{f.body}</dd>
@@ -326,7 +297,7 @@ export function Landing() {
       </main>
       <footer className="land-foot">
         <span>
-          RepoEasy {info.version} <span className="muted">· Not affiliated with GitHub.</span>
+          RepoEasy {info.version} <span className="muted">· {LANDING.notAffiliated}</span>
         </span>
         <SiteLinks />
       </footer>

@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
+import { SOURCE_URL } from '../../shared/landing.ts';
 import { useApp } from '../context.tsx';
 
-export const SOURCE_URL = 'https://github.com/Siekwie/RepoEasy';
+export { SOURCE_URL };
 
 /** Footer links: the source code, the operator's own links, and the legal pages when this instance has an operator. */
 export function SiteLinks() {

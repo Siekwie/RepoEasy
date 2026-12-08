@@ -3,10 +3,12 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Hono } from 'hono';
+import { getCookie } from 'hono/cookie';
+import { LANDING, SOURCE_URL } from '../shared/landing.ts';
 import { countPageRequest, type Classifier } from './bots.ts';
 import { config, VERSION } from './config.ts';
 import type { DB } from './db.ts';
-import { clientAddress, type Env } from './http.ts';
+import { clientAddress, SESSION_COOKIE, type Env } from './http.ts';
 
 /** Paths that are not pages, so a request for them is never counted as one. */
 const NOT_PAGES = ['/api/', '/auth/', '/badge/'];
@@ -43,6 +45,29 @@ const isAppRoute = (path: string) => APP_ROUTES.some((route) => route.test(path)
 
 const xmlEscape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** Where the web app mounts. On the start page the server fills it with the page's text. */
+const APP_ROOT = '<div id="root"></div>';
+
+/**
+ * The start page's words as plain HTML, with the class names the web app uses, so it looks the same
+ * until the app replaces it. Without this the page a search engine fetches holds no text at all.
+ */
+function landingText(): string {
+  const e = xmlEscape;
+  const features = LANDING.features.map((f) => `<div><dt>${e(f.title)}</dt><dd>${e(f.body)}</dd></div>`).join('');
+  const legal = legalPagesShown() ? '<a href="/imprint">Imprint</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>' : '';
+  return `<div id="root"><div class="landing">
+<header class="land-top"><a href="/" class="brand"><span>RepoEasy</span></a></header>
+<main id="main">
+<section class="hero"><div class="hero-copy"><h1>${e(LANDING.headline)} <span class="hero-h1-second">${e(LANDING.headlineSecond)}</span></h1>
+<p class="hero-lede">${e(LANDING.lede)}</p></div></section>
+<section class="land-section"><h2>${e(LANDING.featuresTitle)}</h2><dl class="features">${features}</dl></section>
+</main>
+<footer class="land-foot"><span>RepoEasy <span class="muted">· ${e(LANDING.notAffiliated)}</span></span>
+<nav class="site-links" aria-label="About this site"><a href="${SOURCE_URL}">Source code</a>${legal}</nav></footer>
+</div></div>`;
+}
+
 /**
  * Serves the built web app (the public site) from `webDir`. Register the API, auth and badge routes
  * first: they win over the app shell. Also counts page requests by programs (see bots.ts).
@@ -64,10 +89,11 @@ export function mountWebApp(app: Hono<Env>, options: { webDir: string; db: DB; c
   // index.html is read per request so a rebuilt web app is picked up without a restart
   // BASE_URL is filled in here because link previews (og:image, og:url) and search engines need absolute addresses
   // __ORIGIN__ goes first, so that nothing from the request path can ever be read as a placeholder
-  const page = (path: string) =>
+  const page = (path: string, withText = false) =>
     readFileSync(join(webDir, 'index.html'), 'utf8')
       .replaceAll('__ORIGIN__', config.baseUrl)
-      .replaceAll('__PAGE_URL__', `${config.baseUrl}${canonicalPath(path)}`);
+      .replaceAll('__PAGE_URL__', `${config.baseUrl}${canonicalPath(path)}`)
+      .replace(APP_ROOT, () => (withText ? landingText() : APP_ROOT));
   const contentSecurityPolicy = (html: string) => {
     // the page's own inline scripts (theme bootstrap) are allowed by hash, nothing else inline is
     // browsers turn CRLF into LF before hashing, and a Windows checkout ships CRLF
@@ -108,7 +134,8 @@ export function mountWebApp(app: Hono<Env>, options: { webDir: string; db: DB; c
     }
   });
   // "/" is answered here, not by the static handler, which would send index.html as it is on disk
-  app.get('/', (c) => c.html(page(c.req.path)));
+  // with the start page's text in it, except for someone signed in: they get their overview, not the start page
+  app.get('/', (c) => c.html(page(c.req.path, !getCookie(c, SESSION_COOKIE))));
   // the same page under its file name: one address for it, and never the template with its placeholders unfilled
   app.get('/index.html', (c) => c.redirect('/', 301));
   // what crawlers ask for first: robots.txt keeps them out of the API and sign-in, sitemap.xml names the

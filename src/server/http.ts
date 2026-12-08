@@ -37,7 +37,7 @@ export const fail = (code: ApiError['code'], message: string): never => {
   throw new ApiFail(code, message);
 };
 
-const SESSION_COOKIE = 're_session';
+export const SESSION_COOKIE = 're_session';
 const SESSION_DAYS = 60;
 const secure = config.baseUrl.startsWith('https://');
 

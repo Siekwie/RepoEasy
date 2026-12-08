@@ -6,6 +6,7 @@ import { createApp } from '../src/server/app.ts';
 import { config } from '../src/server/config.ts';
 import { openDb } from '../src/server/db.ts';
 import { mountWebApp } from '../src/server/web.ts';
+import { LANDING } from '../src/shared/landing.ts';
 
 const BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const human = async () => ({ bot: false, category: 'human' as const, name: '' });
@@ -14,7 +15,7 @@ const human = async () => ({ bot: false, category: 'human' as const, name: '' })
 const SHELL = `<!doctype html><html><head><title>RepoEasy</title>
 <meta property="og:url" content="__PAGE_URL__" />
 <link rel="canonical" href="__PAGE_URL__" />
-</head><body>app __ORIGIN__</body></html>`;
+</head><body>app __ORIGIN__<div id="root"></div></body></html>`;
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -120,6 +121,39 @@ describe('canonical address', () => {
     const html = await (await webApp().request('/s/__ORIGIN__/x')).text();
     expect(canonicalOf(html)).toBe(`${config.baseUrl}/s/__ORIGIN__/x`);
     expect(html).toContain(`app ${config.baseUrl}`);
+  });
+});
+
+describe('the start page without JavaScript', () => {
+  const EMPTY_ROOT = '<div id="root"></div>';
+
+  it('carries its headline, its text and the feature list in the HTML', async () => {
+    const html = await (await webApp().request('/', { headers: { 'user-agent': BROWSER } })).text();
+    expect(html).not.toContain(EMPTY_ROOT);
+    expect(html).toContain(`<h1>${LANDING.headline}`);
+    expect(html).toContain(LANDING.headlineSecond);
+    expect(html).toContain('Sign in once and RepoEasy archives');
+    for (const f of LANDING.features) expect(html, f.title).toContain(`<dt>${f.title}</dt>`);
+    // text only: the quotes and apostrophes of the copy are escaped, nothing of it is markup
+    expect(html).toContain('&quot;did that launch actually work?&quot;');
+    expect(html).toContain('href="https://github.com/Siekwie/RepoEasy"');
+    expect(html).not.toContain('href="/imprint"');
+  });
+
+  it('links the legal pages only when the operator is set up', async () => {
+    withOperator();
+    const html = await (await webApp().request('/')).text();
+    expect(html).toContain('<a href="/imprint">Imprint</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>');
+  });
+
+  it('leaves the app root empty on every other page and for someone signed in', async () => {
+    const app = webApp();
+    for (const path of ['/repos', '/settings', '/s/alice/lib', '/nowhere']) {
+      expect(await (await app.request(path)).text(), path).toContain(EMPTY_ROOT);
+    }
+    const signedIn = await (await app.request('/', { headers: { cookie: 're_session=abc' } })).text();
+    expect(signedIn).toContain(EMPTY_ROOT);
+    expect(signedIn).not.toContain(LANDING.headline);
   });
 });
 
